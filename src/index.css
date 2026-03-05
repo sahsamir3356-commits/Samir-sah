@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Work Sans", sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-display);
+    @apply bg-slate-100 dark:bg-slate-950 dark:text-slate-100;
+  }
+}
+
+@layer utilities {
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .hide-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+

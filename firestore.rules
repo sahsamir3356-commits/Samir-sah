@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: products
+    // Fields: name (string), category (string), price (number), unit (string), image (string), isFavorite (bool)
+    //
+    // Collection: categories
+    // Fields: name (string)
+    //
+    // Collection: orders
+    // Fields: userId (string), items (list), totalAmount (number), subtotal (number), deliveryFee (number), status (string), paymentProofUrl (string), createdAt (string)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "sahsamir3356@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidProduct(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.category is string &&
+             data.price is number && data.price >= 0 &&
+             data.unit is string &&
+             data.image is string;
+    }
+
+    function isValidOrder(data) {
+      return data.userId == request.auth.uid &&
+             data.items is list &&
+             data.totalAmount is number &&
+             data.subtotal is number &&
+             data.deliveryFee is number &&
+             data.status in ['pending', 'verified', 'delivered', 'cancelled'] &&
+             data.createdAt is string;
+    }
+
+    // Products: Publicly readable, writable only by admin
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidProduct(request.resource.data);
+    }
+
+    // Categories: Publicly readable, writable only by admin
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Orders: Readable/Writable only by the owner or admin
+    match /orders/{orderId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isAuthenticated() && isValidOrder(request.resource.data);
+      allow update: if isAdmin() || (isOwner(resource.data.userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'cancelled');
+    }
+
+    // Billboards: Publicly readable, writable only by admin
+    match /billboards/{billboardId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Users: Private data
+    match /users/{userId} {
+      allow read, write: if isOwner(userId) || isAdmin();
+    }
+  }
+}
